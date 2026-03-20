@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Professional Pay Slip</title>
+
+<style>
+body{
+    font-family: Arial;
+    background:#eef2f7;
+}
+
+.container{
+    width:420px;
+    margin:auto;
+    background:white;
+    padding:20px;
+    border-radius:10px;
+    box-shadow:0 0 15px rgba(0,0,0,0.2);
+}
+
+h2{
+    text-align:center;
+    color:#2c3e50;
+}
+
+input, button{
+    width:95%;
+    padding:8px;
+    margin:6px 0;
+    border-radius:5px;
+    border:1px solid #ccc;
+}
+
+button{
+    background:#2c3e50;
+    color:white;
+    cursor:pointer;
+}
+
+button:hover{
+    background:#1a252f;
+}
+
+table{
+    width:100%;
+    margin-top:10px;
+    border-collapse:collapse;
+}
+
+th{
+    background:#2c3e50;
+    color:white;
+}
+
+th, td{
+    padding:6px;
+    border:1px solid #ccc;
+    text-align:center;
+}
+
+.action-btn{
+    padding:4px 6px;
+    font-size:12px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h2>Pay Slip Generator</h2>
+
+<input type="text" id="company" placeholder="Company Name">
+<input type="text" id="empName" placeholder="Employee Name">
+<input type="text" id="empId" placeholder="Employee ID">
+
+<input type="text" id="month" placeholder="Month">
+<input type="number" id="days" placeholder="Working Days">
+<input type="number" id="perDay" placeholder="Per Day Salary">
+
+<!-- DEDUCTIONS -->
+<input type="number" id="pf" placeholder="PF Deduction">
+<input type="number" id="tax" placeholder="Tax Deduction">
+<input type="number" id="other" placeholder="Other Deduction">
+
+<button onclick="addData()">Add Month</button>
+<button onclick="saveData()">Save Data</button>
+
+<h3>Salary Records</h3>
+
+<table id="table">
+<thead>
+<tr>
+<th>Month</th>
+<th>Total</th>
+<th>Deduction</th>
+<th>Net</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody></tbody>
+</table>
+
+<br>
+<button onclick="generatePDF()">Download PDF</button>
+
+</div>
+
+<!-- jsPDF -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<script>
+
+let records = JSON.parse(localStorage.getItem("salaryData")) || [];
+let editIndex = -1;
+
+// ADD DATA
+function addData(){
+
+    let month = document.getElementById("month").value;
+    let days = document.getElementById("days").value;
+    let perDay = document.getElementById("perDay").value;
+
+    let pf = Number(document.getElementById("pf").value) || 0;
+    let tax = Number(document.getElementById("tax").value) || 0;
+    let other = Number(document.getElementById("other").value) || 0;
+
+    if(month === "" || days === "" || perDay === ""){
+        alert("Fill all fields");
+        return;
+    }
+
+    let total = days * perDay;
+    let deduction = pf + tax + other;
+    let net = total - deduction;
+
+    let obj = { month, days, perDay, total, deduction, net };
+
+    if(editIndex === -1){
+        records.push(obj);
+    } else {
+        records[editIndex] = obj;
+        editIndex = -1;
+    }
+
+    display();
+    clearFields();
+}
+
+// DISPLAY
+function display(){
+
+    let tbody = document.querySelector("#table tbody");
+    tbody.innerHTML = "";
+
+    records.forEach((item, index)=>{
+
+        tbody.innerHTML += `
+        <tr>
+            <td>${item.month}</td>
+            <td>${item.total}</td>
+            <td>${item.deduction}</td>
+            <td>${item.net}</td>
+            <td>
+                <button class="action-btn" onclick="editData(${index})">Edit</button>
+                <button class="action-btn" onclick="deleteData(${index})">Delete</button>
+            </td>
+        </tr>
+        `;
+    });
+}
+
+// EDIT
+function editData(index){
+    let item = records[index];
+
+    document.getElementById("month").value = item.month;
+    document.getElementById("days").value = item.days;
+    document.getElementById("perDay").value = item.perDay;
+
+    editIndex = index;
+}
+
+// DELETE
+function deleteData(index){
+    if(confirm("Delete this record?")){
+        records.splice(index,1);
+        display();
+    }
+}
+
+// SAVE
+function saveData(){
+    localStorage.setItem("salaryData", JSON.stringify(records));
+    alert("Data Saved!");
+}
+
+// LOAD
+window.onload = function(){
+    display();
+}
+
+// CLEAR
+function clearFields(){
+    document.getElementById("month").value = "";
+    document.getElementById("days").value = "";
+    document.getElementById("perDay").value = "";
+    document.getElementById("pf").value = "";
+    document.getElementById("tax").value = "";
+    document.getElementById("other").value = "";
+}
+
+// PDF GENERATION (PRO DESIGN)
+function generatePDF(){
+
+const { jsPDF } = window.jspdf;
+let doc = new jsPDF();
+
+let company = document.getElementById("company").value || "Company Name";
+let name = document.getElementById("empName").value || "-";
+let empId = document.getElementById("empId").value || "-";
+
+// HEADER
+doc.rect(10, 10, 190, 30);
+
+doc.setFontSize(18);
+doc.setFont("helvetica", "bold");
+doc.text(company, 105, 20, null, null, "center");
+
+doc.setFontSize(14);
+doc.text("PAY SLIP", 105, 30, null, null, "center");
+
+// EMP DETAILS
+doc.rect(10, 45, 190, 30);
+
+doc.setFontSize(11);
+doc.setFont("helvetica", "normal");
+
+doc.text("Employee: " + name, 15, 55);
+doc.text("ID: " + empId, 15, 65);
+
+// TABLE HEADER
+let y = 85;
+
+doc.setFillColor(44,62,80);
+doc.setTextColor(255,255,255);
+doc.rect(10, y, 190, 10, "F");
+
+doc.text("Month", 15, y+7);
+doc.text("Days", 50, y+7);
+doc.text("Per Day", 80, y+7);
+doc.text("Total", 115, y+7);
+doc.text("Deduction", 145, y+7);
+
+// RESET COLOR
+doc.setTextColor(0,0,0);
+
+y += 10;
+
+let grandTotal = 0;
+
+// DATA ROWS
+records.forEach(item => {
+
+    doc.rect(10, y, 190, 10);
+
+    doc.text(item.month, 15, y+7);
+    doc.text(String(item.days), 50, y+7);
+    doc.text(String(item.perDay), 80, y+7);
+    doc.text(String(item.total), 115, y+7);
+    doc.text(String(item.deduction), 145, y+7);
+
+    grandTotal += item.net;
+
+    y += 10;
+});
+
+// NET SALARY
+doc.setFont("helvetica","bold");
+doc.rect(10, y+10, 190, 15);
+doc.text("Net Salary: Rs. " + grandTotal, 130, y+20);
+
+// SIGNATURE
+doc.setFontSize(10);
+doc.text("Authorized Signature", 140, y+35);
+doc.line(140, y+37, 190, y+37);
+
+// SAVE
+doc.save("Payslip.pdf");
+}
+
+</script>
+
+</body>
+</html>
